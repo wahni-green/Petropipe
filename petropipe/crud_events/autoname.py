@@ -127,6 +127,11 @@ def get_quotation_series(doc):
 	if not prefix:
 		frappe.throw(_("Please set Prefix in Sales Person"))
 
+	# these have a meaning in a naming series (# = serial, . = separator, {} = field): a prefix
+	# containing them would give a different name than the one intended
+	if re.search(r"[#.{}]", prefix):
+		frappe.throw(_("Prefix {0} of Sales Person {1} cannot contain # . {{ or }}").format(prefix, doc.sales_person))
+
 	return f"{prefix}/{get_year(doc.get(QUOTATION_DATE_FIELD))}-.{'#' * DIGITS}"
 
 
@@ -316,10 +321,13 @@ def get_prefix(config, company, is_return, year):
 
 
 def get_last_serial(doctype, prefix, digits):
-	"""Highest serial in use in the series (0 if none)."""
+	"""Highest serial in use in the series (0 if none).
+
+	Serials longer than ``digits`` (e.g. 10000 in a 4 digit series) count too.
+	"""
 	last = frappe.db.sql(
 		f"select max(cast(substring(name, {len(prefix) + 1}) as unsigned)) from `tab{doctype}` where name regexp %s",
-		(f"^{re.escape(prefix)}[0-9]{{{digits}}}$",),
+		(f"^{re.escape(prefix)}[0-9]{{{digits},}}$",),
 	)[0][0]
 	return cint(last)
 
@@ -330,7 +338,8 @@ def set_document_name(doc, series):
 
 	naming_series = NamingSeries(series)
 	prefix = naming_series.get_prefix()
-	digits = series.count("#")
+	# width of the serial: the trailing run of # only
+	digits = len(series.rsplit(".", 1)[-1])
 
 	# New series (first document of the year, or of a series that was named by the old
 	# Document Naming Rules and so has no counter yet): the serial starts after the last one in use
