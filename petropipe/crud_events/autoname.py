@@ -6,7 +6,7 @@
 Replaces the naming code that used to live on the Petropipe cloud site:
 
 * the "Before Insert" Server Scripts (DN Naming Series, JV Naming series ..., Series sales
-  invoice, Naming quotation based on sales person),
+  invoice),
 * the ``custom_set_naming_series`` Client Scripts (company + year -> ``naming_series``),
 * the Document Naming Rules (company + date -> prefix).
 
@@ -37,7 +37,6 @@ For every doctype:
 import re
 
 import frappe
-from frappe import _
 from frappe.model.naming import NamingSeries, make_autoname
 from frappe.utils import cint, getdate, nowdate
 
@@ -83,44 +82,6 @@ SERIES = {
 	"Journal Entry": {"date": "posting_date", "fze": "ACC-JV", "group": "JV", "sub": "JV"},
 	"Material Request": {"date": "transaction_date", "fze": "MAT-MR", "group": "MR", "sub": "MR"},
 }
-
-QUOTATION_DATE_FIELD = "transaction_date"
-
-
-# --- Quotation ----------------------------------------------------------------
-
-
-def get_quotation_series(doc):
-	"""<sales person prefix>/<year>-<serial>, e.g. PIP/2026-00001 (the sales person decides the prefix)."""
-	# the sales person is a custom field of the Petropipe site
-	if not doc.meta.has_field("sales_person"):
-		return None
-
-	if not doc.get("sales_person"):
-		frappe.throw(_("Sales Person is mandatory"))
-
-	prefix = (
-		frappe.db.get_value("Sales Person", doc.sales_person, "prefix")
-		if frappe.get_meta("Sales Person").has_field("prefix")
-		else None
-	)
-	if not prefix:
-		frappe.throw(_("Please set Prefix in Sales Person"))
-
-	# these have a meaning in a naming series (# = serial, . = separator, {} = field): a prefix
-	# containing them would give a different name than the one intended
-	if re.search(r"[#.{}]", prefix):
-		frappe.throw(_("Prefix {0} of Sales Person {1} cannot contain # . {{ or }}").format(prefix, doc.sales_person))
-
-	return f"{prefix}/{get_year(doc.get(QUOTATION_DATE_FIELD))}-.{'#' * DIGITS}"
-
-
-def autoname_quotation(doc, method=None):
-	set_document_name(doc, get_quotation_series(doc))
-
-
-def update_naming_counter_quotation(doc, method=None):
-	revert_naming_counter(doc)
 
 
 # --- Sales Order --------------------------------------------------------------

@@ -113,10 +113,6 @@ override_doctype_class = {
 #	}
 # }
 doc_events = {
-	"Quotation": {
-		"autoname": "petropipe.crud_events.autoname.autoname_quotation",
-		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_quotation",
-	},
 	"Sales Order": {
 		"autoname": "petropipe.crud_events.autoname.autoname_sales_order",
 		"on_submit": ["petropipe.crud_events.job_card_master.auto_job_card"],
