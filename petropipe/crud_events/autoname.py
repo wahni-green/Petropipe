@@ -10,15 +10,18 @@ Replaces the naming code that used to live on the Petropipe cloud site:
 * the ``custom_set_naming_series`` Client Scripts (company + year -> ``naming_series``),
 * the Document Naming Rules (company + date -> prefix).
 
-Every document is named ``<series prefix><year>-<serial>`` where
+Every document is named ``<series prefix>-<document>-<year>-<serial>``, e.g. MOZ-JV-2026-00001,
+where
 
-* the series prefix comes from the ``Series Prefix`` field of the company (custom field, see
-  patches/v1/company_fields.py), so a new company needs no code change; see ``SERIES`` below,
+* the series prefix is the ``Series Prefix`` field of the company (custom field, see
+  patches/v1/company_fields.py, entered without a hyphen), so a new company needs no code change;
+  the document code (JV, SINV ...) is in ``SERIES`` below,
+* the serial always has 5 digits,
 * the year is never hardcoded: it is the year of the document's date (posting date, or
   transaction date for orders), so a document dated in a new year is named in the new
   year's series,
 * every series starts again at 00001 in a new year (it does NOT carry on from the previous
-  year, e.g. ACC-JV-2026-01614 is followed by ACC-JV-2027-00001),
+  year, e.g. MOZ-JV-2026-01614 is followed by MOZ-JV-2027-00001),
 * the serial is given back when the last document of a series is deleted, so the next
   document gets that number again.
 
@@ -26,10 +29,10 @@ The calendar year is used (not the fiscal year): this is what the cloud rules di
 (``posting_date >= 01-01-2026``), also for Petropipe (Pty) Ltd whose fiscal year runs
 March - February.
 
-A company without a Series Prefix, or a doctype without a series for it, keeps the standard Frappe naming.
+A company whose Series Prefix is blank or DEFAULT uses the default naming series of the doctype.
 
 For every doctype:
-	get_<doctype>_series           -> series string (``<prefix>.#####``), no side effects
+	get_<doctype>_series           -> series string (``<prefix>-<document>-<year>-.#####``), no side effects
 	autoname_<doctype>             -> names the document
 	update_naming_counter_<doctype> -> gives the number back if the last document is deleted
 """
@@ -42,45 +45,23 @@ from frappe.utils import cint, getdate, nowdate
 
 DIGITS = 5
 
-# Series Prefix of a company that uses the ERPNext default prefixes (ACC-JV-, SAL-ORD-, MAT-DN- ...).
+# Series Prefix that keeps the default naming series of the doctype (a blank prefix does too).
 DEFAULT_PREFIX = "DEFAULT"
 
-# Credit note prefix of a company whose credit notes do not use its own Series Prefix.
-CREDIT_NOTE_PREFIXES = {"UZB-": "UZK-"}
-
-# (doctype, Series Prefix) -> number of digits of the serial, when it is not DIGITS.
-SERIAL_DIGITS = {("Sales Order", "AO"): 4}
-
-# doctype -> how its series is built
+# doctype -> how its series is built: <series prefix>-<code>-<year>-<serial>
 #   date          date field the year is taken from
-#   fze           Series Prefix DEFAULT              -> <fze>-<year>-
-#   group         Series Prefix ending with "-" (MOZ-) -> <prefix><group>-<year>-
-#   sub           Series Prefix without "-" (AO)      -> <prefix><sub><year>-   (None: standard naming)
-#   return_fze / return_group / return_sub: the same for return documents
+#   code          document code
+#   return_code   document code of return documents (credit notes), when it is not ``code``
 SERIES = {
-	"Sales Order": {"date": "transaction_date", "fze": "SAL-ORD", "group": "SAL-ORD", "sub": "SO"},
-	"Delivery Note": {"date": "posting_date", "fze": "MAT-DN", "group": "DN", "sub": "DN"},
-	"Sales Invoice": {
-		"date": "posting_date",
-		"fze": "ACC-SINV",
-		"group": "SINV",
-		"sub": "SINV",
-		"return_fze": "PPFZE-CN",
-		"return_group": "CN",
-		"return_sub": "SR",
-	},
-	"Purchase Order": {"date": "transaction_date", "fze": "PUR-ORD", "group": "PUR-ORD", "sub": "PO"},
-	"Purchase Receipt": {"date": "posting_date", "fze": "MAT-PRE", "group": "PRE", "sub": None},
-	"Purchase Invoice": {
-		"date": "posting_date",
-		"fze": "ACC-PINV",
-		"group": "PINV",
-		"sub": "PUR",
-		"return_sub": "SR",
-	},
-	"Payment Entry": {"date": "posting_date", "fze": "ACC-PAY", "group": "PAY", "sub": "PAY"},
-	"Journal Entry": {"date": "posting_date", "fze": "ACC-JV", "group": "JV", "sub": "JV"},
-	"Material Request": {"date": "transaction_date", "fze": "MAT-MR", "group": "MR", "sub": "MR"},
+	"Sales Order": {"date": "transaction_date", "code": "SAL-ORD"},
+	"Delivery Note": {"date": "posting_date", "code": "DN"},
+	"Sales Invoice": {"date": "posting_date", "code": "SINV", "return_code": "CN"},
+	"Purchase Order": {"date": "transaction_date", "code": "PUR-ORD"},
+	"Purchase Receipt": {"date": "posting_date", "code": "PRE"},
+	"Purchase Invoice": {"date": "posting_date", "code": "PINV"},
+	"Payment Entry": {"date": "posting_date", "code": "PAY"},
+	"Journal Entry": {"date": "posting_date", "code": "JV"},
+	"Material Request": {"date": "transaction_date", "code": "MR"},
 }
 
 
@@ -228,44 +209,25 @@ def get_year(date):
 
 
 def get_series_prefix(company):
-	"""Series Prefix of the company (custom field of Company), ``None`` if it is not set."""
-	return (frappe.get_cached_value("Company", company, "series_prefix") or "").strip() or None
+	"""Series Prefix of the company (custom field of Company), ``None`` if it is blank or DEFAULT."""
+	prefix = (frappe.get_cached_value("Company", company, "series_prefix") or "").strip()
+	return None if not prefix or prefix.upper() == DEFAULT_PREFIX else prefix
 
 
 def get_company_series(doc):
-	"""Series of the document's company, ``None`` if it keeps the standard naming."""
+	"""Series of the document's company, ``None`` if it uses the default naming series."""
 	config = SERIES.get(doc.doctype)
 	company = doc.get("company")
 	if not config or not company:
 		return None
 
-	series_prefix = get_series_prefix(company)
-	prefix = get_prefix(config, series_prefix, cint(doc.get("is_return")), get_year(doc.get(config["date"])))
+	prefix = get_series_prefix(company)
 	if not prefix:
 		return None
 
-	digits = SERIAL_DIGITS.get((doc.doctype, series_prefix), DIGITS)
-	return f"{prefix}.{'#' * digits}"
-
-
-def get_prefix(config, series_prefix, is_return, year):
-	"""``<prefix><year>-`` of the series (the counter prefix, without the serial)."""
-	if not series_prefix:
-		return None
-
-	if series_prefix.upper() == DEFAULT_PREFIX:
-		return f"{(is_return and config.get('return_fze')) or config['fze']}-{year}-"
-
-	if series_prefix.endswith("-"):
-		if is_return and config.get("return_group"):
-			return f"{CREDIT_NOTE_PREFIXES.get(series_prefix, series_prefix)}{config['return_group']}-{year}-"
-		return f"{series_prefix}{config['group']}-{year}-"
-
-	doc_type = (is_return and config.get("return_sub")) or config["sub"]
-	if doc_type:
-		return f"{series_prefix}{doc_type}{year}-"
-
-	return None
+	code = (cint(doc.get("is_return")) and config.get("return_code")) or config["code"]
+	year = get_year(doc.get(config["date"]))
+	return f"{prefix}-{code}-{year}-.{'#' * DIGITS}"
 
 
 def get_last_serial(doctype, prefix, digits):
