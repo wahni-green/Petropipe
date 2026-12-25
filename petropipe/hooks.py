@@ -114,7 +114,41 @@ override_doctype_class = {
 # }
 doc_events = {
 	"Sales Order": {
+		"autoname": "petropipe.crud_events.autoname.autoname_sales_order",
 		"on_submit": ["petropipe.crud_events.job_card_master.auto_job_card"],
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_sales_order",
+	},
+	"Delivery Note": {
+		"autoname": "petropipe.crud_events.autoname.autoname_delivery_note",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_delivery_note",
+	},
+	"Sales Invoice": {
+		"autoname": "petropipe.crud_events.autoname.autoname_sales_invoice",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_sales_invoice",
+	},
+	"Purchase Order": {
+		"autoname": "petropipe.crud_events.autoname.autoname_purchase_order",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_purchase_order",
+	},
+	"Purchase Receipt": {
+		"autoname": "petropipe.crud_events.autoname.autoname_purchase_receipt",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_purchase_receipt",
+	},
+	"Purchase Invoice": {
+		"autoname": "petropipe.crud_events.autoname.autoname_purchase_invoice",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_purchase_invoice",
+	},
+	"Payment Entry": {
+		"autoname": "petropipe.crud_events.autoname.autoname_payment_entry",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_payment_entry",
+	},
+	"Journal Entry": {
+		"autoname": "petropipe.crud_events.autoname.autoname_journal_entry",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_journal_entry",
+	},
+	"Material Request": {
+		"autoname": "petropipe.crud_events.autoname.autoname_material_request",
+		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_material_request",
 	},
 }
 
