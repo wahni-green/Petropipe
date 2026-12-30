@@ -118,10 +118,6 @@ doc_events = {
 		"on_submit": ["petropipe.crud_events.job_card_master.auto_job_card"],
 		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_sales_order",
 	},
-	"Delivery Note": {
-		"autoname": "petropipe.crud_events.autoname.autoname_delivery_note",
-		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_delivery_note",
-	},
 	"Sales Invoice": {
 		"autoname": "petropipe.crud_events.autoname.autoname_sales_invoice",
 		"on_trash": "petropipe.crud_events.autoname.update_naming_counter_sales_invoice",

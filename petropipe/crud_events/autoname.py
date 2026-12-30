@@ -5,8 +5,7 @@
 
 Replaces the naming code that used to live on the Petropipe cloud site:
 
-* the "Before Insert" Server Scripts (DN Naming Series, JV Naming series ..., Series sales
-  invoice),
+* the "Before Insert" Server Scripts (JV Naming series ..., Series sales invoice),
 * the ``custom_set_naming_series`` Client Scripts (company + year -> ``naming_series``),
 * the Document Naming Rules (company + date -> prefix).
 
@@ -61,7 +60,6 @@ DEFAULT_PREFIX = "DEFAULT"
 #   compact_return_code  the same for return documents
 SERIES = {
 	"Sales Order": {"date": "transaction_date", "code": "SAL-ORD", "compact_code": "SO"},
-	"Delivery Note": {"date": "posting_date", "code": "DN", "compact_code": "DN"},
 	"Sales Invoice": {
 		"date": "posting_date",
 		"code": "SINV",
@@ -95,21 +93,6 @@ def autoname_sales_order(doc, method=None):
 
 
 def update_naming_counter_sales_order(doc, method=None):
-	revert_naming_counter(doc)
-
-
-# --- Delivery Note ------------------------------------------------------------
-
-
-def get_delivery_note_series(doc):
-	return get_company_series(doc)
-
-
-def autoname_delivery_note(doc, method=None):
-	set_document_name(doc, get_delivery_note_series(doc))
-
-
-def update_naming_counter_delivery_note(doc, method=None):
 	revert_naming_counter(doc)
 
 
