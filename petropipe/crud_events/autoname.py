@@ -31,6 +31,9 @@ March - February.
 
 A company whose Series Prefix is blank or DEFAULT uses the default naming series of the doctype.
 
+A company with "Compact Series Format" ticked is named ``<series prefix><compact code><year>-<serial>``
+instead (e.g. AOSO2026-00001): see ``compact_code`` in ``SERIES``.
+
 For every doctype:
 	get_<doctype>_series           -> series string (``<prefix>-<document>-<year>-.#####``), no side effects
 	autoname_<doctype>             -> names the document
@@ -48,20 +51,35 @@ DIGITS = 5
 # Series Prefix that keeps the default naming series of the doctype (a blank prefix does too).
 DEFAULT_PREFIX = "DEFAULT"
 
-# doctype -> how its series is built: <series prefix>-<code>-<year>-<serial>
-#   date          date field the year is taken from
-#   code          document code
-#   return_code   document code of return documents (credit notes), when it is not ``code``
+# doctype -> how its series is built
+#   date                 date field the year is taken from
+#   code                 document code:  <series prefix>-<code>-<year>-<serial>   (MOZ-SAL-ORD-2026-00001)
+#   return_code          document code of return documents (credit notes), when it is not ``code``
+#   compact_code         document code of a company with "Compact Series Format":
+#                        <series prefix><compact_code><year>-<serial>              (AOSO2026-00001)
+#                        (None: that doctype keeps the default naming series)
+#   compact_return_code  the same for return documents
 SERIES = {
-	"Sales Order": {"date": "transaction_date", "code": "SAL-ORD"},
-	"Delivery Note": {"date": "posting_date", "code": "DN"},
-	"Sales Invoice": {"date": "posting_date", "code": "SINV", "return_code": "CN"},
-	"Purchase Order": {"date": "transaction_date", "code": "PUR-ORD"},
-	"Purchase Receipt": {"date": "posting_date", "code": "PRE"},
-	"Purchase Invoice": {"date": "posting_date", "code": "PINV"},
-	"Payment Entry": {"date": "posting_date", "code": "PAY"},
-	"Journal Entry": {"date": "posting_date", "code": "JV"},
-	"Material Request": {"date": "transaction_date", "code": "MR"},
+	"Sales Order": {"date": "transaction_date", "code": "SAL-ORD", "compact_code": "SO"},
+	"Delivery Note": {"date": "posting_date", "code": "DN", "compact_code": "DN"},
+	"Sales Invoice": {
+		"date": "posting_date",
+		"code": "SINV",
+		"return_code": "CN",
+		"compact_code": "SINV",
+		"compact_return_code": "SR",
+	},
+	"Purchase Order": {"date": "transaction_date", "code": "PUR-ORD", "compact_code": "PO"},
+	"Purchase Receipt": {"date": "posting_date", "code": "PRE", "compact_code": None},
+	"Purchase Invoice": {
+		"date": "posting_date",
+		"code": "PINV",
+		"compact_code": "PUR",
+		"compact_return_code": "SR",
+	},
+	"Payment Entry": {"date": "posting_date", "code": "PAY", "compact_code": "PAY"},
+	"Journal Entry": {"date": "posting_date", "code": "JV", "compact_code": "JV"},
+	"Material Request": {"date": "transaction_date", "code": "MR", "compact_code": "MR"},
 }
 
 
@@ -225,8 +243,14 @@ def get_company_series(doc):
 	if not prefix:
 		return None
 
-	code = (cint(doc.get("is_return")) and config.get("return_code")) or config["code"]
+	is_return = cint(doc.get("is_return"))
 	year = get_year(doc.get(config["date"]))
+
+	if cint(frappe.get_cached_value("Company", company, "compact_series")):
+		code = (is_return and config.get("compact_return_code")) or config["compact_code"]
+		return f"{prefix}{code}{year}-.{'#' * DIGITS}" if code else None
+
+	code = (is_return and config.get("return_code")) or config["code"]
 	return f"{prefix}-{code}-{year}-.{'#' * DIGITS}"
 
 
